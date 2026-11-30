@@ -23,4 +23,10 @@ trait IdentifierUUIDv4
 	#[ORM\CustomIdGenerator(class: UuidGenerator::class)]
 	#[ORM\Column(type: 'uuid', unique: true, nullable: false)]
 	protected Uuid $id;	// ! Cannot be readonly | See doctrine/orm #9538 & #9863
+
+
+	public function __clone(): void
+	{
+		unset($this->id);
+	}
 }

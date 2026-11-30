@@ -11,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 use JuniWalk\ORM\Entity\Interfaces\Identified;	// ! Used for @phpstan
 use JuniWalk\ORM\Exceptions\EntityNotPersistedException;
 use Ramsey\Uuid\UuidInterface as Uuid;
+use LogicException;
 
 /**
  * @phpstan-require-implements Identified
@@ -22,9 +23,12 @@ trait IdentifierUUID
 	protected Uuid $id;
 
 
+	/**
+	 * @throws LogicException
+	 */
 	public function __clone(): void
 	{
-		unset($this->id);
+		throw new LogicException('Clone method needs to be overridden in the entity class.');
 	}
 
 
