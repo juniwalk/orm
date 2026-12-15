@@ -10,9 +10,12 @@ namespace JuniWalk\ORM;
 use DateTime;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Exception as DriverException;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\ORM\EntityManagerInterface as EntityManager;
 use Doctrine\ORM\Mapping\MappingException;
 use Doctrine\ORM\Mapping\QuoteStrategy;
+use LogicException;
+use UnexpectedValueException;
 
 use function in_array;
 
@@ -26,6 +29,48 @@ class TableManager
 	) {
 		$this->connection = $entityManager->getConnection();
 		$this->quoteStrategy = $entityManager->getConfiguration()->getQuoteStrategy();
+	}
+
+
+	/**
+	 * Acquire a PostgreSQL advisory lock until the current transaction ends.
+	 * A single key is a bigint; two keys must each fit in a PostgreSQL integer.
+	 * Blocking acquisition waits and returns true; non-blocking acquisition returns
+	 * false immediately if the lock is held by another transaction.
+	 * @return ($blocking is true ? true : bool)
+	 */
+	public function createAdvisoryLock(int $key, ?int $secondKey = null, bool $blocking = false): bool
+	{
+		if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+			throw new LogicException('Advisory locks require a PostgreSQL platform.');
+		}
+
+		if (!$this->connection->isTransactionActive()) {
+			throw new LogicException('An active transaction is required to acquire an advisory lock.');
+		}
+
+		$arguments = 'CAST(? AS bigint)';
+		$params = [$key];
+
+		if ($secondKey !== null) {
+			$arguments = 'CAST(? AS integer), CAST(? AS integer)';
+			$params = [$key, $secondKey];
+		}
+
+		if ($blocking) {
+			$this->connection->executeStatement('SELECT pg_advisory_xact_lock('.$arguments.')', $params);
+			return true;
+		}
+
+		$query = 'SELECT CASE WHEN pg_try_advisory_xact_lock('.$arguments.') THEN 1 ELSE 0 END';
+		$result = $this->connection->fetchOne($query, $params);
+
+		return match ($result) {
+			1, '1' => true,
+			0, '0' => false,
+
+			default => throw new UnexpectedValueException('Unexpected result while acquiring an advisory lock.'),
+		};
 	}
 
 
