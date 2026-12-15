@@ -47,6 +47,11 @@
 		"symfony/property-access": "^7.0|^8.0"
 	},
 
+	"scripts": {
+		"lint": "phpstan analyze",
+		"test": "tester tests/ -C"
+	},
+
 	"suggest": {
 		"nette/forms": "Needed for entity reference from form input.",
 		"symfony/property-access": "Needed for ParamsStructured trait."
